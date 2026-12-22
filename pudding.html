@@ -1,0 +1,83 @@
+<!doctype html><html lang="ja"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>ぷるぷるプリン探し</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#532d27;background:radial-gradient(#f2d8b6 1px,transparent 1.6px) 0 0/19px 19px,#fff5df;font:bold 16px "Hiragino Maru Gothic ProN",system-ui;text-align:center;user-select:none;-webkit-user-select:none}main{width:min(96%,1100px);margin:auto;padding:12px 0 24px}header,aside{display:flex;justify-content:space-between;align-items:center;gap:5px}h1{font-size:clamp(20px,3.1vw,34px);margin:4px 0;color:#8f391c;letter-spacing:.03em}h1 em{font-style:normal;color:#c54942}button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}header button{background:#fffaf2;border:2px solid #e6b988;border-radius:22px;padding:7px 12px;font-size:14px}aside{margin-top:9px;background:#fffdf9;padding:11px 4%;border-radius:19px;box-shadow:0 3px #eed2ab;font-size:clamp(13px,2vw,21px)}b{color:#a43623}#clock{font-variant-numeric:tabular-nums;color:#146a60}#track{margin:11px auto 0;height:8px;background:#e7d1bb;border-radius:9px;overflow:hidden}#bar{height:100%;background:#48a38d;transform-origin:left}p{margin:11px 0;font-size:clamp(13px,2vw,18px)}#board{display:grid;gap:clamp(4px,1vw,12px);margin:auto;justify-content:center}#board button{position:relative;display:block;padding:0;background:none;aspect-ratio:1;perspective:700px;min-width:0;border-radius:19%}button:focus-visible{outline:4px solid teal}article{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .29s}button.up article{transform:rotateY(180deg)}svg{display:block;width:100%;height:100%}.side{position:absolute;inset:0;border-radius:19%;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 3px #dfb180;background:#fffaf3;border:2px solid #fff}.front{transform:rotateY(180deg);background:#fffefa;border-color:#ffa544}.back{background:repeating-linear-gradient(45deg,#fbd69f 0 8px,#ffe1af 8px 16px)}.done .front{border-color:#349581;background:#e2f9ed;box-shadow:none}.done:after{content:'✓';position:absolute;top:2%;right:2%;border-radius:50%;background:#187761;color:white;width:23%;height:23%;display:grid;place-items:center;font-size:clamp(10px,1.8vw,20px)}button:not(.up):active{transform:scale(.94)}#start,dialog button{background:#b83e31;color:white;border-radius:50px;box-shadow:0 5px #802119;padding:13px 30px;margin:16px 0 9px;font-size:20px}dialog{color:inherit;border:5px solid #ffe4b4;width:min(92vw,450px);border-radius:32px;background:#fffaf0;padding:25px}dialog::backdrop{background:#33170988}h2{margin:10px 0;font-size:28px}small{display:block;margin-top:14px}#badge{font-size:50px}
+</style>
+<main><header><h1>ぷるぷる<em>プリン</em>探し</h1><button id=again>やり直す</button></header>
+<aside><span>レベル <b id=lv>1</b></span><span id=pairs></span><span id=clock>2:00</span></aside>
+<div id=track><div id=bar></div></div><p id=hint aria-live=polite></p>
+<div id=board></div><button id=start>スタート！</button><small>2分で全部そろえよう！　最高記録　レベル <span id=record>0</span></small><a href="./" style="display:inline-block;color:#7c4530;padding:10px">ゲームを選ぶ</a></main>
+<dialog id=result><div id=badge></div><h2 id=title></h2><p id=details></p><button id=next></button></dialog>
+<script>
+const el=id=>document.getElementById(id),board=el('board'),hint=el('hint'),modal=el('result')
+const flavors=['🍓','🍒','🍌','🍇','🍊','🥝','🍑','🍍','🥭','🍉','🍎','🫐','🍈','🍫','🌰','🥜','🍪','🍯','🍋','🥥','🍬','🍡','🍭','🍐','🍠','🍨','🥕','🌽','🧀','🍩','🍿','🥨','🧁','🍵','☕','🍅','🥑','🍞','🍥','🍙']
+const icing=['#e04d66','#ac2e48','#c47328','#754293','#ed8222','#559354','#d97655','#ba902d','#e6901c','#288975']
+let level=1,deck=[],openCard=null,hits=0,phase='idle',end=0,delay=0,moves=0,record=0,ac,round=0
+try{record=+localStorage.puddingRecord||0}catch{}el('record').textContent=record
+function play(n){
+ try{ac??=new AudioContext();if(ac.state==='suspended')ac.resume()
+ let o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.frequency.value=n;o.type='sine';g.gain.value=.09;g.gain.exponentialRampToValueAtTime(.0001,t+.32);o.connect(g).connect(ac.destination);o.start();o.stop(t+.33)}catch{}
+}
+function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function topping(i){return flavors[i%flavors.length]+(i>=flavors.length?flavors[Math.floor(i/flavors.length)-1]||'★'+Math.floor(i/flavors.length):'')}
+function pudding(i){
+ let back=i<0,f=back?'#a4451e':icing[i%10]
+ return '<svg viewBox="0 0 120 120"><ellipse cx="60" cy="100" rx="47" ry="11" fill="#c98c5b" opacity=".25"/><ellipse cx="60" cy="96" rx="47" ry="12" fill="#fff"/><ellipse cx="60" cy="95" rx="38" ry="8" fill="#f5c480"/><g transform="'+(back?'rotate(180 60 62)':'')+'"><path d="M28 36 Q60 17 92 36 L104 84 C110 105 10 105 16 84Z" fill="#e89022"/><path d="M28 36 Q60 17 92 36 L102 81 C107 98 13 98 18 81Z" fill="#ffce50"/><path d="M33 45 L27 76" stroke="#ffe697" stroke-width="7" stroke-linecap="round"/><path d="M28 36 Q60 16 92 36 L94 46 Q88 45 86 53 Q81 61 77 49 Q55 57 26 45Z" fill="'+f+'"/><ellipse cx="60" cy="35" rx="32" ry="10" fill="'+f+'"/><ellipse cx="48" cy="32" rx="13" ry="3" fill="#fff" opacity=".4"/></g>'+(back?'<text x="60" y="76" fill="#8b431a" text-anchor="middle" font-size="42" font-weight="900">?</text>':'<circle cx="43" cy="71" r="4" fill="#502f2d"/><circle cx="77" cy="71" r="4" fill="#502f2d"/><path d="M53 76 Q60 84 67 76" stroke="#502f2d" stroke-width="3" fill="none" stroke-linecap="round"/><text x="60" y="49" text-anchor="middle" font-size="'+(i<40?44:30)+'">'+topping(i)+'</text>')+'</svg>'
+}
+function layout(){
+ let w=board.parentNode.clientWidth,g=parseFloat(getComputedStyle(board).gap),h=Math.max(260,innerHeight-board.getBoundingClientRect().top+scrollY-95),n=deck.length,best=0,cols=1
+ for(let i=2;i<=Math.min(n,Math.max(2,Math.floor(w/(49+g))));i++){
+ let size=Math.min((w+g)/i,(h+g)/Math.ceil(n/i),208)-g
+ if(size>best){best=size;cols=i}}
+ if(n===10&&cols===3&&innerWidth<540){cols=2;best=Math.min((w+g)/2,(h+g)/5)-g}
+ if(best<49){cols=Math.floor((w+g)/(49+g));best=(w+g)/cols-g}
+ for(let b of board.children)b.style.gridColumn=''
+ if(n%cols===1&&cols%2)board.lastElementChild.style.gridColumn=String((cols+1)/2)
+ board.style.gridTemplateColumns='repeat('+cols+','+Math.floor(best)+'px)'
+}
+function counts(){el('pairs').textContent=hits+' / '+deck.length/2+' 組　'+deck.length+'個';el('lv').textContent=level}
+function clock(ms){
+ let s=Math.max(0,Math.ceil(ms/1000));el('clock').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
+ el('clock').style.color=el('bar').style.backgroundColor=ms<=10000?'#c13932':'#15816e';el('bar').style.transform='scaleX('+Math.max(0,ms/120000)+')'
+}
+function setup(){
+ clearTimeout(delay);round++;phase='idle';hits=moves=0;openCard=null;board.replaceChildren()
+ let pool=shuffle(Array.from({length:Math.max(15,level*5)},(_,i)=>i)).slice(0,level*5)
+ deck=shuffle([...pool,...pool])
+ deck.forEach((id,index)=>{
+ let b=document.createElement('button');b.setAttribute('aria-label',(index+1)+'番のプリン')
+ b.innerHTML='<article><div class="side back">'+pudding(-1)+'</div><div class="side front">'+pudding(id)+'</div></article>'
+ b.onclick=()=>flip(b,id,index);board.append(b)
+ })
+ counts();clock(120000);hint.textContent='プリンを2個タップして、同じ具を探そう！';el('start').hidden=false;layout()
+}
+function start(){if(phase!=='idle')return;phase='play';end=performance.now()+120000;el('start').hidden=true;play(524)}
+function finish(won,left){
+ phase='end';clearTimeout(delay)
+ if(won){record=Math.max(level,record);el('record').textContent=record;try{localStorage.puddingRecord=record}catch{}}
+ el('badge').textContent=won?'🏅':'⏰';el('title').textContent=won?(left<=10000?'ギリギリセーフ！':'ぜんぶそろった！'):'時間切れ！'
+ el('details').textContent=won?moves+'回のチャレンジでクリア！ 次は'+(level+1)*10+'個':'あと'+(deck.length/2-hits)+'組！ もう一度やってみよう'
+ el('next').textContent=won?'レベル '+(level+1)+' へ':'もう一度！'
+ el('next').onclick=()=>{modal.close();if(won)level++;setup();start()}
+ let n=round;setTimeout(()=>{if(n===round){modal.showModal();play(won?988:204)}},430)
+}
+function flip(b,id,index){
+ if(phase==='idle')start()
+ if(phase!=='play'||b.classList.contains('up'))return
+ let left=end-performance.now()
+ if(left<0){finish(false,0);return}
+ b.classList.add('up');b.setAttribute('aria-label',topping(id));play(480+id%10*20)
+ if(!openCard){openCard={b,id,index};hint.textContent='もう1個、同じ具はどこかな？';return}
+ moves++
+ let a=openCard;openCard=null
+ if(a.id===id){
+  hits++;counts();[b,a.b].forEach(x=>{x.classList.add('done');x.disabled=true})
+  hint.textContent='せいかい！ '+topping(id)+' のペアだよ';play(880)
+  if(hits===deck.length/2)finish(true,left)
+ }else{
+  phase='wait';hint.textContent='ちがった！ 場所をおぼえてね'
+  delay=setTimeout(()=>{for(let x of [b,a.b])x.classList.remove('up');b.setAttribute('aria-label',(index+1)+'番のプリン');a.b.setAttribute('aria-label',(a.index+1)+'番のプリン');phase='play';hint.textContent='同じ具を探そう！'},970)
+ }
+}
+function tick(){if(phase==='play'||phase==='wait'){let left=end-performance.now();clock(left);if(left<0)finish(false,0)}requestAnimationFrame(tick)}
+modal.oncancel=e=>e.preventDefault();el('start').onclick=start;el('again').onclick=setup;onresize=layout;setup();tick()
+</script></html>
