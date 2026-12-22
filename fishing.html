@@ -3,10 +3,10 @@
 *{box-sizing:border-box}body{margin:0;text-align:center;background:#e8faf6;color:#103755;font:700 16px system-ui;user-select:none;-webkit-user-select:none}main{width:min(96vw,83vh,840px);margin:1vh auto}header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:6px}h1{font-size:clamp(19px,3vh,30px);margin:4px 0}header div{font-size:14px}b{color:#00756c;font-size:1.5em}canvas{width:100%;display:block;border-radius:19px;box-shadow:0 5px #124267}button{border:0;border-radius:24px;font:inherit;cursor:pointer;background:white;color:inherit;padding:8px;touch-action:manipulation}nav{margin:6px 0 10px}nav button{flex:1}button[aria-pressed=true]{background:#115473;color:white}footer{justify-content:space-around}#go{background:#ffcb49;box-shadow:0 5px #ce8020;width:47%;font-size:clamp(16px,2.8vh,24px);padding:16px 4px}button:disabled{opacity:.58}#wheel{width:min(40vw,21svh);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#e5ffff 39%,#147885 40% 55%,#103754 56%);position:relative;touch-action:none;cursor:grab;display:grid;place-items:center;-webkit-touch-callout:none}#rot{position:absolute;inset:0}#rot:after{content:"";position:absolute;background:#ffce4b;width:22%;height:22%;border-radius:100%;top:3%;left:39%;box-shadow:0 4px #bc671d}#msg{margin:12px 0 6px;font-size:clamp(13px,2.2vh,20px)}#meter{height:7px;background:#b0deda;border-radius:5px;overflow:hidden;margin-bottom:5px}#fill{height:100%;background:#07958c}#wheel.active{outline:5px solid #ffae35}small{font-size:12px}
 @media(orientation:landscape) and (max-height:850px){main{width:63vw;max-width:105vh;margin:1vh 0 0 2vw}footer{position:fixed;right:1vw;top:4vh;width:32vw;height:92vh;flex-direction:column}#wheel{width:min(29vw,43vh)}#go{width:90%}canvas{max-height:60vh}nav button{padding:4px}h1{margin:0}}
 </style>
-<main><header><h1>海のつり名人</h1><div>連続 <b id=count>0</b> / 20　最高 <span id=best>0</span></div></header>
+<main><header><select id=level aria-label="難しさ" style="font-size:14px;border-radius:10px;padding:4px"><option value="0">ふつう</option><option value="1">むずかしい</option></select><h1>海のつり名人</h1><div>連続 <b id=count>0</b> / 20　最高 <span id=best>0</span></div></header>
 <nav><button data-k="1">けいくん</button><button data-k="0">すみか</button><button data-k="-1">パパ</button></nav>
 <canvas width=1600 height=1040></canvas><p id=msg aria-live=polite></p><div id=meter><div id=fill></div></div>
-<footer><button id=go>つりを始める</button><div id=wheel><span id=read>② 回す</span><div id=rot></div></div></footer><small>エサは自動でつくよ。リールを指でなぞってね！</small><br><a style="display:inline-block;padding:8px;color:#16566a" href="./">ゲームを選ぶ</a></main>
+<footer><button id=go>つりを始める</button><div id=wheel><span id=read>② 回す</span><div id=rot></div></div></footer><small>エサは自動でつくよ。リールを指でなぞってね！</small><br><a href="./">ゲームを選ぶ</a></main>
 <script>/*The MIT License
 
 Copyright © 2010-2023 three.js authors
@@ -228,13 +228,13 @@ function person(k){
 }
 cam.position.z=1000
 const family=[-1,0,1].map(person),wheel=$('#wheel'),tau=2*Math.PI
-let time=0,who=1,mode='idle',age=0,score=0,best=0,kind=0,wait=0,turn=0,progress=0,limit=0,required=0,pointer=null,prev=null,dir=0,lastTick=0
-const names=['クマノミ','アジ','タイ','ナンヨウハギ','フグ','大物マグロ'],colors=['#ff792f','#85deda','#ff6d79','#3777ee','#ffc532','#47628e']
+let feint=false, time=0,who=1,mode='idle',age=0,score=0,best=0,kind=0,wait=0,turn=0,progress=0,limit=0,required=0,pointer=null,prev=null,dir=0,lastTick=0
+const names=['クマノミ','アジ','タイ','ナンヨウハギ','フグ','マグロ','タコ','イカ'],colors=['#ff792f','#85deda','#ff6d79','#3777ee','#ffc532','#47628e']
 try{best=+localStorage.seaBest||0}catch{}
 $('#best').textContent=best
 const big=()=>kind===5
 function set(m,text){
- mode=m;age=0;msg.textContent=text;pointer=null;prev=null
+ $('#level').disabled=!['idle','win','miss'].includes(m);mode=m;age=0;msg.textContent=text;pointer=null;prev=null
  btn.disabled=['bait','pull','land','miss'].includes(m)
  btn.textContent=({idle:'つりを始める',bait:'エサを準備中',wait:'① 合わせる',bite:'① いま押す！',pull:'② 回して！',land:'つれた！',miss:'逃げちゃった',win:'もう一度あそぶ'})[m]
  wheel.classList.toggle('active',m==='pull')
@@ -245,8 +245,9 @@ function idle(){set('idle','好きな人を選んで、20匹連続に挑戦！')
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{who=+b.dataset.k;score=0;idle()})
 idle()
 function bait(){
- kind=(score%5===4||Math.random()<.12)?5:Math.floor(Math.random()*5)
- wait=1.6+Math.random()*1.8;progress=0;dir=0
+ kind=score%5===4?5:score%5===1?6:score%5===2?7:Math.floor(Math.random()*8)
+ feint=$('#level').value==='1'&&Math.random()<.65
+ wait=(kind===6?3.5:kind===7?1.5:1.9)+Math.random()+(feint?1:0);progress=0;dir=0
  set('bait','エサ箱から針にエサをつけているよ')
 }
 function fail(reason){
@@ -257,8 +258,8 @@ btn.onclick=()=>{
  if(mode==='idle'||mode==='win'){score=0;bait()}
  else if(mode==='wait')fail('ちょっと早かった！')
  else if(mode==='bite'){
- required=big()?4:2;limit=big()?4.4:6
- set('pull',big()?'大物だ！ 急いで4周回して！':'リールを同じ向きに2周回してね')
+ required=big()?4:kind===6?5:2;limit=big()?4.4:kind===6?13:6
+ set('pull',kind===6?'タコは重いよ！ ゆっくり5周回してね':big()?'大物だ！ 急いで4周回して！':'リールを同じ向きに2周回してね')
  tone(440,.28,.3,860)
  }
 }
@@ -297,15 +298,56 @@ function update(dt){
  if(mode==='pull'&&age>=limit)fail('もう少し速く回そう！')
  if((mode==='miss'||mode==='land')&&age>1.9)bait()
 }
-function fish(i,x,y,s,face){
- c.save();c.translate(x,y);c.scale(face*s,s);c.rotate(.07*Math.sin(5*time+x*.02))
- let f=colors[i],h=i===4?24:i===5?17:19
- for(let j of [-1,1])oval(-35,j*9,7,18,i===5?'#ffcc41':f,j*.55)
- oval(0,-14,15,10,f);oval(0,0,35,h,f);oval(4,h*.6,24,h*.36,'#fff4d6')
- if(i===0||i===3)for(let z of [-16,5])oval(z,-1,4,16,i===0?white:'#162e67',-.15)
- oval(-4,5,12,5,'#15304d55',-.45)
- oval(19,-5,7,7,white);oval(21,-5,4,4,ink);oval(22,-6,1,1,white)
+function fish(i,x,y,s,face,tagged=true){
+ c.save();c.translate(x,y);c.scale(face*s,s)
+ let t=time*(i===6?2:i===7?6:5+i*.45)+i,h=[19,12,22,21,24,15,31,22][i]
+ c.rotate(.05*Math.sin(t))
+ function path(d,f){c.fillStyle=f;c.fill(new Path2D(d))}
+ function eye(a,b,r){oval(a,b,r,r,'#f9e9ae');oval(a+.4,b,r*.68,r*.72,'#102238');oval(a+1,b-1,r*.25,r*.25,white)}
+ function shade(a,b,d){let g=c.createLinearGradient(0,-h,0,h);g.addColorStop(0,a);g.addColorStop(.52,b);g.addColorStop(1,d);return g}
+ if(i>=6){
+ let oct=i===6
+ for(let j=0;j<(oct?8:10);j++){
+ let z=j-(oct?3.5:4.5),w=Math.sin(t+j)*9
+ c.beginPath();c.moveTo(oct?z*4:-12,oct?4:z*1.7)
+ if(oct)c.bezierCurveTo(z*5+w,26,z*11-w,35+w,z*10+6,21+w)
+ else c.bezierCurveTo(-30,z*2+w*.6,-35,z*3-w,-(j<2?60:46),z*2+w*.5)
+ c.strokeStyle=oct?(j%2?'#c54142':'#f37b55'):'#ffceab';c.lineWidth=oct?6:2.4;c.stroke()
+ }
+ if(oct){
+ oval(0,-10,21,23+2*Math.sin(t),shade('#a92244','#ff7751','#ffc497'))
+ oval(6,1,19,12,'#ec604b');eye(15,-3,5);eye(-1,-3,5)
+ for(let j=0;j<5;j++)oval(j*4-13,-16+Math.sin(j)*4,1.6,1.6,'#ffb595')
+ }else{
+ path('M39 0 L6 -24 Q0 -16 4 0 Q0 16 6 24Z','#ec8e83')
+ path('M39 0 Q20 -17 -9 -12 L-11 12 Q20 17 39 0',shade('#b84469','#ffd6af','#fffdea'))
+ oval(-12,0,11,11,'#ef937b');eye(-12,-2,6)
+ for(let j=0;j<6;j++)oval(1+j*4,-4,1,1,'#c96963')
+ }
+ }else{
+ let f=colors[i],back=['#a72c0a','#154958','#a52641','#182c92','#675520','#102945'][i],fin=i===3||i===5?'#ffca46':back
+ c.save();c.translate(-29,0);c.scale(.86+.16*Math.sin(t),1);c.rotate(.22*Math.sin(t))
+ path(i===5?'M4 0 Q-3 -4 -19 -25 Q-10 0 -19 25 Q-3 4 4 0':'M5 0 L-17 -14 Q-12 0 -17 14Z',fin);c.restore()
+ if(i!==4)path('M-23 -7 L-9 -15 L-2 -'+(h+8)+' L8 -10Z',back)
+ if(i===2)for(let j=-4;j<=4;j++)line(j*3,-16,j*3-3,-27+Math.abs(j),1.5,'#bd3658')
+ let body=new Path2D('M-33 -3 Q-1 '+(-h*2)+' 28 '+(-h*.42)+' L37 0 Q14 '+(h*1.65)+' -10 '+(h*.8)+' L-33 4Z')
+ if(i===4){body=new Path2D();body.ellipse(3,0,30,24,0,0,tau)}
+ c.fillStyle=shade(back,f,'#fff9e5');c.fill(body)
+ c.save();c.clip(body)
+ if(i===0||i===3)for(let z of [-19,5])oval(z,-2,5,23,i?navy:white,.15)
+ if(i===4)for(let j=0;j<19;j++)oval(j*17%48-24,j*7%23-19,2,2,back)
+ if([1,2,5].includes(i))for(let j=0;j<36;j++)oval(j%9*4-17,Math.floor(j/9)*4-9,1.1,.7,'#ecfcff85')
+ if(i===5||i===1)line(-31,1,26,3,1.4,'#eefaffaa')
  c.restore()
+ if(i===5)for(let j=0;j<5;j++)oval(-28+j*3,-6-j,1.3,2,fin)
+ oval(1,5,11,3,back,-.32+.23*Math.sin(t));eye(22,-4,4.2)
+ line(30,3,35,1,1.3,ink)
+ }
+ c.restore()
+ if(tagged){
+ let w=names[i].length*16+16,Y=y-(h+6)*s-12
+ box(x-w/2,Y-14,w,23,10,'#062d48dc');label(names[i],x,Y+4,15,white)
+ }
 }
 const sky=c.createLinearGradient(0,0,0,200);sky.addColorStop(0,'#78d6fe');sky.addColorStop(1,'#ffefc3')
 const sea=c.createLinearGradient(0,184,0,520);sea.addColorStop(0,'#2accbe');sea.addColorStop(1,'#094079')
@@ -321,10 +363,14 @@ function draw(){
  oval(x,523,51,15+i%4*4,'#143f68')
  for(let j of [-1,1])oval(x+j*7,496,6,18+i%3*11,i%2?'#1d9185':'#27b19c',j*.35+.17*Math.sin(time+i))
  }
- for(let i=0;i<7;i++){
- let direction=i%2?1:-1
- let x=((time*(25+i*6)+i*347)%1080)-140
- fish(i%6,direction===1?x:800-x,258+i*34+10*Math.sin(i+time),i===5?1.65:.74+i%3*.16,direction)
+ for(let i=0;i<8;i++){
+ let t=time*[.43,.64,.48,.51,.36,.94,.27,.85][i]+[2,4,1,5,3,4,5,1][i]
+ if(i===7)t+=.87*Math.sin(t*3)/3
+ let x=[410,125,670,650,650,382,120,377][i]+[48,64,63,67,64,102,68,92][i]*Math.sin(t)
+ let y=[247,462,349,247,457,349,359,461][i]+6*Math.sin(i+time*1.6)
+ let d=Math.cos(t)>0?1:-1
+ if((mode==='wait'||mode==='pull'||mode==='bite')&&x>340&&y<410)continue
+ fish(i,x,y,i===5?1.38:.95,d)
  }
  box(-20,194,306,84,19,'#a4603e');box(-20,184,325,32,13,'#79bb49')
  for(let i=0;i<6;i++)oval(15+i*51,253,37,30+i%3*6,i%2?'#926244':'#b17c53')
@@ -345,11 +391,13 @@ function draw(){
  }
  let scale=big()?2.1:1.24
  if(mode==='wait'||mode==='bite'||pull){
- let offset=mode==='wait'?510*(1-age/wait):0
- fish(kind,bx+31*scale+offset,by+6,scale,-1)
- if(mode==='bite'){box(361,229,194,56,26,'#ffce44');label('いま！',458,268,33)}
+ let u=age/wait
+ let offset=mode==='wait'?(feint&&u>.55?Math.abs(Math.sin((u-.55)/.45*Math.PI))*136:330*(1-u/(feint?.55:1))):0
+ if(kind===7&&mode==='wait'&&!feint)offset+=22*Math.sin(4*Math.PI*u)
+ fish(kind,bx+(kind===6?16:31)*scale+offset,by+6,scale,-1)
+ if(mode==='bite'){box(235,204,194,56,26,'#ffce44');label('いま！',332,242,33)}
  }
- if(land){fish(kind,530,116,1.95,-1);tag(mode==='win'?'金メダル！':names[kind]+'！',550,43,199)}
+ if(land){fish(kind,530,116,1.7,-1,false);tag(mode==='win'?'金メダル！':names[kind]+'！',550,43,199)}
  if(mode==='idle')tag('20匹連続で金メダル！',530,130,238)
  if(pull){box(253,448,294,51,22,'#0b314e');label((limit-age).toFixed(1)+' 秒　あと '+Math.ceil(required-progress)+' 周',400,482,25,white)}
  $('#fill').style.width=(pull?100*ratio:score*5)+'%'
